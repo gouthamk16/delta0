@@ -79,8 +79,8 @@ Each term has only one definition in this document.
 | REQ-4 | No holdout episode appears in the train split, and every task has at least one holdout episode. | Planned: `test_split_by_task_isolates_episodes` | Planned |
 | REQ-5 | History windows never cross an episode start, and action chunks never cross an episode end. | Planned: `test_history_and_chunk_clamp_to_episode_bounds` | Planned |
 | REQ-6 | Normalization statistics use train rows only, and standard deviations clamp at `1e-6` or higher. | Planned: `test_std_is_clamped_away_from_zero`, `test_load_cached_excludes_val_from_stats` | Planned |
-| REQ-7 | The cache builder verifies `modality.json` and frame counts on every task and refuses partial or mismatched datasets. | Planned: `test_cache_rejects_modality_mismatch`, `test_cache_rejects_missing_frames` | Planned |
-| REQ-8 | The cache builder runs without `lerobot`, `robocasa` or `mujoco` imports and writes no uncompressed `.u8` intermediate file. | Planned: `test_cache_build_streams_direct_to_jpeg` | Planned |
+| REQ-7 | The cache builder verifies `modality.json` and frame counts on every task and refuses partial or mismatched datasets. | `test_cache_rejects_modality_mismatch`, `test_cache_rejects_missing_frames` | Met |
+| REQ-8 | The cache builder runs without `lerobot`, `robocasa` or `mujoco` imports and writes no uncompressed `.u8` intermediate file. | `test_cache_build_streams_direct_to_jpeg`, `test_cache_resolves_standard_robocasa_tree_and_rejects_ambiguous` | Met |
 | REQ-9 | Paired-seed evaluation on `pretrain` and `target` produces order-independent layout resets and grep-friendly result lines. | Planned: `test_eval_runs_paired_seeds_and_reports_rates`, `test_reset_seed_is_order_independent` | Planned |
 | REQ-10 | One downloaded LeRobot episode replays via its bundled `extras/` state to task success and matches frame 0 state and image orientation. | Planned: `test_live_demo_replay_matches_cached_episode` | Planned |
 
@@ -108,7 +108,7 @@ flowchart LR
 |---|---|---|---|
 | Shared contract | `delta0/shared/contract.py` | Implemented | [5.1](#51-shared-contract) |
 | Normalization | `delta0/shared/normalize.py` | Implemented | [5.2](#52-normalization) |
-| Frame cache builder | `delta0/training/cache.py` | Planned | [5.3](#53-frame-cache-builder) |
+| Frame cache builder | `delta0/training/cache.py` | Implemented | [5.3](#53-frame-cache-builder) |
 | Data loader | `delta0/training/data_loader.py` | Planned | [5.4](#54-data-loader) |
 | Sim wrapper and eval | `delta0/sim/env.py`, `delta0/sim/eval.py` | Planned | [5.5](#55-sim-wrapper-and-eval) |
 | Models and train loop | `delta0/models/`, `delta0/training/train.py` | Planned | [5.6](#56-planned-components) |
@@ -482,6 +482,7 @@ These components are not in the code yet. Each section will get the full set of 
 | 2026-12-01 | — | Add `GEMINI.md`, update `README.md` with smoke-test verdicts, and create `docs/design.md` for phase 1. |
 | 2026-12-01 | `phase1` | Implement `delta0.shared.contract`, pin `mujoco==3.3.1`, and update project docs. |
 | 2026-12-01 | `phase1` | Implement `delta0.shared.normalize` with z-score and quantile statistics. |
+| 2026-12-01 | `phase1` | Implement `delta0.training.cache` direct H.264-to-JPEG memmap cache builder. |
 
 ## 10. Maintenance
 
