@@ -107,7 +107,7 @@ flowchart LR
 | Component | Module | Status | Section |
 |---|---|---|---|
 | Shared contract | `delta0/shared/contract.py` | Implemented | [5.1](#51-shared-contract) |
-| Normalization | `delta0/shared/normalize.py` | Planned | [5.2](#52-normalization) |
+| Normalization | `delta0/shared/normalize.py` | Implemented | [5.2](#52-normalization) |
 | Frame cache builder | `delta0/training/cache.py` | Planned | [5.3](#53-frame-cache-builder) |
 | Data loader | `delta0/training/data_loader.py` | Planned | [5.4](#54-data-loader) |
 | Sim wrapper and eval | `delta0/sim/env.py`, `delta0/sim/eval.py` | Planned | [5.5](#55-sim-wrapper-and-eval) |
@@ -481,6 +481,7 @@ These components are not in the code yet. Each section will get the full set of 
 | 2026-11-27 | `f78ac3e` | Add project setup, `README.md`, `CLAUDE.md`, `pyproject.toml` and pi0 / pi0.5 study notes. |
 | 2026-12-01 | — | Add `GEMINI.md`, update `README.md` with smoke-test verdicts, and create `docs/design.md` for phase 1. |
 | 2026-12-01 | `phase1` | Implement `delta0.shared.contract`, pin `mujoco==3.3.1`, and update project docs. |
+| 2026-12-01 | `phase1` | Implement `delta0.shared.normalize` with z-score and quantile statistics. |
 
 ## 10. Maintenance
 
