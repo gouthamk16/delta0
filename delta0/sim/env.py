@@ -97,8 +97,8 @@ class RoboCasaEnv:
 
         self._env.set_ep_meta(ep_meta)
         self._env.reset()
-        xml_local = self._env.edit_model_xml(xml_str)
-        self._env.reset_from_xml_string(xml_local)
+        # reset_from_xml_string runs edit_model_xml via robosuite's xml_processors.
+        self._env.reset_from_xml_string(xml_str)
         self._env.sim.reset()
         self._env.sim.set_state_from_flattened(states[0])
         self._env.sim.forward()
