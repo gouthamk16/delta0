@@ -1,18 +1,18 @@
 """Direct H.264-to-JPEG memmap frame cache builder for RoboCasa365 LeRobot datasets."""
 
 from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 import dataclasses
+import io
 import json
-import multiprocessing
 import pathlib
 import time
 
 import av
 import numpy as np
+from PIL import Image
 import pyarrow as pa
 import pyarrow.parquet as pq
-import torch
-import torchvision.io
 import tyro
 
 from delta0.shared import contract as _contract
@@ -214,6 +214,7 @@ def _pack_camera(
     quality: int,
     workers: int,
 ) -> None:
+    t0 = time.perf_counter()
     work = [
         (
             str(task_dir / "videos" / f"chunk-{src_ep // chunks_size:03d}" / video_key / f"episode_{src_ep:06d}.mp4"),
@@ -238,6 +239,8 @@ def _pack_camera(
     if row != total_rows:
         raise RuntimeError(f"{cam}: wrote {row} frames, expected {total_rows}")
     np.save(out / f"{cam}.jpg.offsets.npy", offsets)
+    dt = time.perf_counter() - t0
+    print(f"CACHE_CAM cam={cam} rows={row} size_mb={cursor / 1e6:.1f} wall_s={dt:.1f}", flush=True)
 
 
 def _iter_video_jobs(work: list[tuple[str, int, int]], *, workers: int) -> Iterable[list[bytes]]:
@@ -245,9 +248,16 @@ def _iter_video_jobs(work: list[tuple[str, int, int]], *, workers: int) -> Itera
         for item in work:
             yield _encode_episode_video(item)
         return
-    ctx = multiprocessing.get_context("spawn")
-    with ctx.Pool(processes=workers) as pool:
-        yield from pool.imap(_encode_episode_video, work, chunksize=4)
+    # Bounded in-flight queue keeps RAM flat on 16 GB Windows while FFmpeg and libjpeg release the GIL.
+    max_in_flight = workers * 2
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        pending = [pool.submit(_encode_episode_video, item) for item in work[:max_in_flight]]
+        next_idx = max_in_flight
+        while pending:
+            yield pending.pop(0).result()
+            if next_idx < len(work):
+                pending.append(pool.submit(_encode_episode_video, work[next_idx]))
+                next_idx += 1
 
 
 def _encode_episode_video(job: tuple[str, int, int]) -> list[bytes]:
@@ -258,8 +268,9 @@ def _encode_episode_video(job: tuple[str, int, int]) -> list[bytes]:
             rgb = frame.to_ndarray(format="rgb24")
             if rgb.shape != (_contract.IMAGE_SIZE, _contract.IMAGE_SIZE, 3):
                 raise RuntimeError(f"{video_path}: unexpected frame shape {rgb.shape}")
-            chw = torch.from_numpy(rgb).permute(2, 0, 1).contiguous()
-            blobs.append(torchvision.io.encode_jpeg(chw, quality=quality).numpy().tobytes())
+            buf = io.BytesIO()
+            Image.fromarray(rgb).save(buf, format="JPEG", quality=quality)
+            blobs.append(buf.getvalue())
     if len(blobs) != expected_frames:
         raise RuntimeError(f"{video_path}: decoded {len(blobs)} frames, expected {expected_frames} frames")
     return blobs

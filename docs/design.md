@@ -251,7 +251,7 @@ Entry point: `python -m delta0.training.cache` (parsed with `tyro`).
 3. Read all Parquet files (`data/chunk-*/*.parquet`) with `pyarrow.parquet` and sort rows by `(episode_index, frame_index)`.
 4. Concatenate rows across tasks with global `episode_index`, `task_index` (0..17) and `instruction_index`. Write `tasks.json` and `instructions.json`.
 5. Write `state.npy` `(N, 16)` float32, `action.npy` `(N, 12)` float32, and int64 index arrays (`episode_index.npy`, `task_index.npy`, `instruction_index.npy`, `frame_index.npy`).
-6. Decode every episode H.264 MP4 per camera with `av` in a `spawn` worker pool. Encode each `256x256` RGB frame to q95 JPEG with `torchvision.io.encode_jpeg`.
+6. Decode every episode H.264 MP4 per camera with `av` in a bounded thread pool. Encode each `256x256` RGB frame to q95 JPEG with `Pillow`.
 7. Append JPEG bytes in global row order into `<cam>.jpg.bin`. Write int64 byte offsets `(N + 1,)` to `<cam>.jpg.offsets.npy`.
 8. Check that the decoded frame count equals `N` for every camera. Write `meta.json` last as the atomic completion marker.
 

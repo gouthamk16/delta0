@@ -45,7 +45,7 @@ def test_cache_build_streams_direct_to_jpeg(tmp_path: pathlib.Path) -> None:
     _write_fake_task(datasets_root / "TaskB" / "lerobot", [2, 3], base_val=120, instruction="open the top cabinet")
     out = tmp_path / "cache"
 
-    cfg = _cache.CacheConfig(datasets_root=datasets_root, out=out, tasks=("TaskA", "TaskB"), workers=1)
+    cfg = _cache.CacheConfig(datasets_root=datasets_root, out=out, tasks=("TaskA", "TaskB"), workers=2)
     result = _cache.build_cache(cfg)
 
     assert result == out
