@@ -1,6 +1,6 @@
 # delta0
 
-A small vision-language-action policy (inspired from pi0.5), for the SO-101 arm.
+A small vision-language-action policy (inspired from pi0.5), evaluated on RoboCasa365 (MuJoCo). See [docs/design.md](docs/design.md) for the engineering design, contracts, and decisions.
 
 delta0 is the next stage after [LC-ACT](https://github.com/gouthamk16/lc-act). LC-ACT is an 8M-parameter policy trained from scratch on LIBERO. Its 4-model ensemble scores 97.15% at MINERVA's 50-init protocol, close to the 97.45% of MINERVA-9.66M. But LIBERO is nearly solved, and it cannot show what a vision-language backbone adds: generalization to new objects, words and scenes. `research/` holds the pi0 and pi0.5 study that led here.
 
@@ -8,12 +8,21 @@ delta0 is the next stage after [LC-ACT](https://github.com/gouthamk16/lc-act). L
 
 Find out if a small VLM backbone with a flow-matching action expert generalizes better than a from-scratch policy trained on the same data, on one 8 GB laptop GPU.
 
-The benchmark is [SO-101 Bench](https://arxiv.org/abs/2610.36420), an Isaac Lab digital twin of a real SO-101 setup:
+The benchmark is [RoboCasa365](https://arxiv.org/abs/2603.04356) ([robocasa/robocasa](https://github.com/robocasa/robocasa)), a MuJoCo-based household manipulation benchmark with seen and unseen generalization splits (Atomic-Seen, Composite-Seen, and Composite-Unseen; MIT code, CC BY 4.0 assets and datasets).
 
-- Four tasks: bin, next-to, between and move-to-boundary.
-- Test splits with seen objects, unseen objects of a seen class, and unseen classes.
-- Sim rankings that matched the real arm in the paper (5 policies, Spearman 1.00). Sim success rates were 9–31 points higher than real.
-- Wide headroom: the best learned policy scores 61.4% and pi0.5 41.0%.
+The Windows smoke test passed comfortably on this 8 GB VRAM / 16 GB RAM laptop (MuJoCo + `robosuite 1.5.2` + `robocasa 1.0.1`, `PandaOmron`, 3× `256×256` RGB cameras, 20 Hz control, 12-DoF action space):
+
+- **VRAM & RAM:** `+0.95 GiB` VRAM delta (`>6 GiB` free for the policy), `~1.7–1.9 GB` process RSS, `3–4s` env build + reset.
+- **Throughput:** `42.5–43.4` control steps/s (`2.1×` real time) at `256×256` (`36.7–41.2` steps/s at `512×512`).
+- **Visualization:** Live MuJoCo Studio Web server (`mujoco>=4.0.1`) streams kitchens without a desktop sim window. (Note: `robocasa` pins `mujoco==3.3.1` for official leaderboard parity.)
+
+### Why not SO-101 Bench (Isaac Lab)?
+
+The earlier Windows smoke test of [SO-101 Bench](https://arxiv.org/abs/2610.36420) (Isaac Sim 5.1.0 + Isaac Lab 2.3.2, 3 headless episodes with both 640×480 cameras against a zero-VRAM dummy policy) was a **no-go**:
+
+- **VRAM:** Sim alone added `+4.8 GiB` on just 9 pre-spawned objects, peaking at `6,233 / 8,188 MiB` (`<2 GiB` left for a VLM policy, and full validation pre-spawns ~100 objects).
+- **RAM & speed:** `14.1 GB` private commit on 16 GB RAM caused heavy paging and `4.8` control steps/s (`~8+ hours` per 135-episode validation run).
+- **Windows friction:** Required pre-importing `h5py` (HDF5 DLL collision) and forcing D3D12 headless rendering (Vulkan crash on driver `610.88`).
 
 ## What we expect to have
 
@@ -21,17 +30,13 @@ The benchmark is [SO-101 Bench](https://arxiv.org/abs/2610.36420), an Isaac Lab 
   - a small pretrained VLM, such as SmolVLM2 or Florence-2;
   - an action expert that attends to the VLM's keys and values and is trained with flow matching;
   - knowledge insulation, so fine-tuning on robot data does not erase the VLM's knowledge.
-- An LC-ACT-style baseline trained on the same `so101_bench_sim` data, for a fair comparison.
-- Scores on all three object splits, and a clear answer on whether the VLM helps on the unseen ones.
-- Later: a real SO-101 arm, using the benchmark's released real data.
+- An LC-ACT-style baseline trained on the same RoboCasa365 data, for a fair comparison.
+- Scores across seen and unseen splits, and a clear answer on whether the VLM helps on the unseen ones.
 
 ## Next step
 
-Smoke-test SO-101 Bench on this Windows machine before writing any model code:
+Lock in the benchmark subset, data pipeline and design before writing model code:
 
-1. Install it from [5hadytru/so101_bench](https://github.com/5hadytru/so101_bench) and note the Isaac Lab version it needs.
-2. Run a few eval episodes with a trivial policy.
-3. Measure VRAM, RAM and sim steps per second, with both 640×480 cameras on.
-4. Write down the action space, the code license and how the harness calls a policy.
-
-If the sim and a policy fit in 8 GB, SO-101 Bench is the benchmark. If not, the fallback is RoboCasa365, which runs on MuJoCo.
+1. Start `docs/design.md` with the benchmark decision, `PandaOmron` observation/action/camera contract, evaluation protocol (seen vs. unseen splits) and model plan.
+2. Pick the RoboCasa365 task subset and pull the matching training demos (HDF5 / LeRobot format).
+3. Build `delta0/sim/` (env wrapper + closed-loop eval harness) and `delta0/training/` (data loader + normalization) and verify end-to-end with an LC-ACT-style baseline before training the VLM-backed policy.

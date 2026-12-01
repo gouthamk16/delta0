@@ -1,12 +1,12 @@
 # delta0
 
-The follow-up to [LC-ACT](https://github.com/gouthamk16/lc-act): a small VLM-backed policy, in the style of pi0.5, evaluated on SO-101 Bench (Isaac Lab). The README has the goal and the current next step.
+The follow-up to [LC-ACT](https://github.com/gouthamk16/lc-act): a small VLM-backed policy, in the style of pi0.5, evaluated on RoboCasa365 (MuJoCo). The README has the goal and the current next step.
 
 ## Environment
 
-- Windows-native project. Isaac Lab runs on Windows here, not under WSL. Give PowerShell commands.
+- Windows-native project. Give PowerShell commands.
 - One RTX 4060 Laptop GPU with 8 GB VRAM, shared by the simulator and the policy. Check VRAM before you launch a run. The user shares the GPU: when they say "stop all runs", stop everything at once.
-- Python 3.11, the version Isaac Sim 5 needs.
+- Python 3.11 with `mujoco==3.3.1`, `robosuite==1.5.2`, and `robocasa==1.0.1` in `.venv`.
 - `research/` holds the user's study notes (pi0 FAST tokenizer, pi0.5 walkthrough). Don't restyle, lint or rewrite them.
 
 ## Coding style
