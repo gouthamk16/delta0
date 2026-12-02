@@ -1,5 +1,6 @@
 """Tests for dual z-score and quantile normalization statistics."""
 
+import pytest
 import torch
 
 from delta0.shared import contract as _contract
@@ -64,3 +65,23 @@ def test_dict_round_trip_preserves_values() -> None:
     assert all(tensor.device.type == "cpu" for tensor in payload.values())
     for field_name in payload:
         assert torch.equal(getattr(restored, field_name), getattr(stats, field_name))
+
+
+def test_from_tensors_rejects_wrong_trailing_dim() -> None:
+    good_state = torch.zeros(4, _contract.STATE_DIM)
+    good_action = torch.zeros(4, _contract.ACTION_DIM)
+
+    with pytest.raises(ValueError, match="state"):
+        _normalize.NormStats.from_tensors(torch.zeros(16, 15), good_action)
+    with pytest.raises(ValueError, match="action"):
+        _normalize.NormStats.from_tensors(good_state, torch.zeros(12, 11))
+
+
+def test_quantiles_handles_more_than_2_pow_24_rows() -> None:
+    # PyTorch torch.quantile raises RuntimeError above 2**24 = 16,777,216 rows; Option 3 exceeds this.
+    big = torch.zeros((16_777_217, 1), dtype=torch.float32)
+
+    q01, q99 = _normalize._quantiles(big)
+
+    assert torch.equal(q01, torch.zeros(1))
+    assert torch.equal(q99, torch.zeros(1))

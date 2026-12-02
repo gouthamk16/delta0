@@ -139,6 +139,23 @@ def test_load_cached_subset_tasks_and_windows_workers(tmp_path: pathlib.Path) ->
     assert batches[0].agentview_left.shape == (2, 1, _contract.IMAGE_SIZE, _contract.IMAGE_SIZE, 3)
 
 
+def test_load_cached_rejects_invalid_tasks_and_non_positive_params(tmp_path: pathlib.Path) -> None:
+    _write_fake_cache(tmp_path, tasks=["TaskA"], eps_per_task=2, ep_len=4)
+
+    with pytest.raises(ValueError, match="tasks"):
+        _data_loader.load_cached(tmp_path, tasks=())
+    with pytest.raises(ValueError, match="duplicate"):
+        _data_loader.load_cached(tmp_path, tasks=("TaskA", "TaskA"))
+    with pytest.raises(ValueError, match="n_obs"):
+        _data_loader.load_cached(tmp_path, n_obs=0)
+    with pytest.raises(ValueError, match="obs_stride"):
+        _data_loader.load_cached(tmp_path, obs_stride=0)
+    with pytest.raises(ValueError, match="horizon"):
+        _data_loader.load_cached(tmp_path, horizon=0)
+    with pytest.raises(ValueError, match="val_stride"):
+        _data_loader.load_cached(tmp_path, val_stride=0)
+
+
 def _write_fake_cache(root: pathlib.Path, *, tasks: list[str], eps_per_task: int, ep_len: int) -> None:
     root.mkdir(parents=True, exist_ok=True)
     num_eps = len(tasks) * eps_per_task

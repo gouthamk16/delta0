@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 import dataclasses
 
+import numpy as np
 import torch
 
 from delta0.shared import contract as _contract
@@ -26,6 +27,10 @@ class NormStats:
     @classmethod
     def from_tensors(cls, state: torch.Tensor, action: torch.Tensor) -> "NormStats":
         """State (..., 16) and action (..., 12) -> NormStats computed over all leading dims."""
+        if state.ndim < 1 or state.shape[-1] != _contract.STATE_DIM:
+            raise ValueError(f"state shape {tuple(state.shape)}: expected trailing dim {_contract.STATE_DIM}")
+        if action.ndim < 1 or action.shape[-1] != _contract.ACTION_DIM:
+            raise ValueError(f"action shape {tuple(action.shape)}: expected trailing dim {_contract.ACTION_DIM}")
         s = state.reshape(-1, _contract.STATE_DIM).float()
         a = action.reshape(-1, _contract.ACTION_DIM).float()
 
@@ -87,9 +92,12 @@ class NormStats:
 
 
 def _quantiles(x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-    q = torch.tensor([0.01, 0.99], dtype=x.dtype, device=x.device)
-    q01, q99 = torch.quantile(x, q, dim=0)
-    return q01, q99
+    # NumPy avoids torch.quantile's 2**24-row cap, which Option 3 action chunks exceed.
+    q = np.quantile(x.detach().cpu().numpy(), [0.01, 0.99], axis=0)
+    return (
+        torch.as_tensor(q[0], dtype=x.dtype, device=x.device),
+        torch.as_tensor(q[1], dtype=x.dtype, device=x.device),
+    )
 
 
 def _to_quantile(x: torch.Tensor, q01: torch.Tensor, q99: torch.Tensor) -> torch.Tensor:

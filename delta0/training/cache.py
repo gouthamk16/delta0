@@ -1,7 +1,7 @@
 """Direct H.264-to-JPEG memmap frame cache builder for RoboCasa365 LeRobot datasets."""
 
 from collections.abc import Iterable
-from concurrent.futures import ThreadPoolExecutor
+import concurrent.futures
 import dataclasses
 import io
 import json
@@ -58,6 +58,11 @@ def resolve_task_dir(
 
 def build_cache(cfg: CacheConfig) -> pathlib.Path:
     """Pack downloaded RoboCasa365 LeRobot tasks into one flat JPEG memmap cache."""
+    if not cfg.tasks:
+        raise ValueError("tasks must not be empty")
+    if len(set(cfg.tasks)) != len(cfg.tasks):
+        raise ValueError(f"duplicate task names in tasks: {cfg.tasks}")
+
     t0 = time.perf_counter()
     task_dirs = [resolve_task_dir(cfg.datasets_root, task, split=cfg.split, source=cfg.source) for task in cfg.tasks]
     for task_dir in task_dirs:
@@ -66,6 +71,8 @@ def build_cache(cfg: CacheConfig) -> pathlib.Path:
 
     records, instructions, ep_jobs = _collect_tables(cfg.tasks, task_dirs)
     cfg.out.mkdir(parents=True, exist_ok=True)
+    # Remove any prior completion marker before mutating cache files.
+    (cfg.out / "meta.json").unlink(missing_ok=True)
     _write_arrays(cfg.out, cfg.tasks, instructions, records)
 
     total_rows = int(records["state"].shape[0])
@@ -250,7 +257,7 @@ def _iter_video_jobs(work: list[tuple[str, int, int]], *, workers: int) -> Itera
         return
     # Bounded in-flight queue keeps RAM flat on 16 GB Windows while FFmpeg and libjpeg release the GIL.
     max_in_flight = workers * 2
-    with ThreadPoolExecutor(max_workers=workers) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         pending = [pool.submit(_encode_episode_video, item) for item in work[:max_in_flight]]
         next_idx = max_in_flight
         while pending:

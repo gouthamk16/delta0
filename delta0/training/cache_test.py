@@ -133,6 +133,28 @@ def test_cache_resolves_standard_robocasa_tree_and_rejects_ambiguous(tmp_path: p
     subprocess.run([sys.executable, "-c", check], check=True)
 
 
+def test_cache_rebuild_removes_stale_meta_on_failure(tmp_path: pathlib.Path) -> None:
+    good_root = tmp_path / "good"
+    _write_fake_task(good_root / "TaskA" / "lerobot", [3], base_val=10, instruction="open")
+    out = tmp_path / "cache"
+    _cache.build_cache(_cache.CacheConfig(datasets_root=good_root, out=out, tasks=("TaskA",), workers=1))
+    assert (out / "meta.json").is_file()
+
+    bad_root = tmp_path / "bad"
+    _write_fake_task(bad_root / "TaskA" / "lerobot", [4], base_val=10, instruction="open", truncate_video=True)
+    with pytest.raises(RuntimeError, match="expected 4 frames"):
+        _cache.build_cache(_cache.CacheConfig(datasets_root=bad_root, out=out, tasks=("TaskA",), workers=1))
+    assert not (out / "meta.json").exists()
+
+
+def test_cache_rejects_empty_or_duplicate_tasks(tmp_path: pathlib.Path) -> None:
+    out = tmp_path / "cache"
+    with pytest.raises(ValueError, match="tasks"):
+        _cache.build_cache(_cache.CacheConfig(datasets_root=tmp_path, out=out, tasks=(), workers=1))
+    with pytest.raises(ValueError, match="duplicate"):
+        _cache.build_cache(_cache.CacheConfig(datasets_root=tmp_path, out=out, tasks=("TaskA", "TaskA"), workers=1))
+
+
 def _write_fake_task(
     task_dir: pathlib.Path,
     ep_lengths: list[int],

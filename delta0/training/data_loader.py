@@ -211,6 +211,9 @@ def load_cached(
     """Open a verified frame cache -> (train_ds, val_ds, train_stats, active_task_names)."""
     if state_norm not in _VALID_NORM_MODES or action_norm not in _VALID_NORM_MODES:
         raise ValueError(f"invalid norm mode: state_norm={state_norm!r}, action_norm={action_norm!r}")
+    for name, val in (("n_obs", n_obs), ("obs_stride", obs_stride), ("horizon", horizon), ("val_stride", val_stride)):
+        if val < 1:
+            raise ValueError(f"{name} must be >= 1, got {val}")
     if not (root / "meta.json").is_file():
         raise FileNotFoundError(f"incomplete cache (missing meta.json): {root}")
 
@@ -267,6 +270,10 @@ def _filter_tasks(
 ) -> tuple[np.ndarray, list[str]]:
     if tasks is None:
         return np.arange(len(task_index), dtype=np.int64), list(all_tasks)
+    if not tasks:
+        raise ValueError("tasks must not be empty")
+    if len(set(tasks)) != len(tasks):
+        raise ValueError(f"duplicate task names in tasks: {tasks}")
 
     name_to_id = {name: i for i, name in enumerate(all_tasks)}
     missing = [name for name in tasks if name not in name_to_id]
