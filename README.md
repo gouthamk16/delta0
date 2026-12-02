@@ -35,8 +35,9 @@ The earlier Windows smoke test of [SO-101 Bench](https://arxiv.org/abs/2610.3642
 
 ## Next step
 
-Lock in the benchmark subset, data pipeline and design before writing model code:
+Phase 1 (RoboCasa365 `atomic_seen` subset, `PandaOmron` contract, 30.6 GB JPEG frame cache over 2,311 episodes / 493,658 frames, episode-safe PyTorch data loader, and paired-seed `pretrain`/`target` eval harness) is complete and verified end to end.
 
-1. Start `docs/design.md` with the benchmark decision, `PandaOmron` observation/action/camera contract, evaluation protocol (seen vs. unseen splits) and model plan.
-2. Pick the RoboCasa365 task subset and pull the matching training demos (HDF5 / LeRobot format).
-3. Build `delta0/sim/` (env wrapper + closed-loop eval harness) and `delta0/training/` (data loader + normalization) and verify end-to-end with an LC-ACT-style baseline before training the VLM-backed policy.
+Next (Phase 2):
+
+1. Build `delta0/models/lc_act.py`, `delta0/training/train.py`, `delta0/training/checkpoints.py`, and `delta0/sim/policy.py` for the from-scratch LC-ACT-style baseline on RoboCasa365.
+2. Establish paired-seed `pretrain` (seen) vs. `target` (unseen) closed-loop baseline scores before adding the small VLM + flow-matching action expert.

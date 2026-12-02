@@ -3,6 +3,7 @@
 import copy
 import json
 import pathlib
+import subprocess
 import sys
 
 import av
@@ -127,8 +128,9 @@ def test_cache_resolves_standard_robocasa_tree_and_rejects_ambiguous(tmp_path: p
     with pytest.raises(ValueError, match="multiple"):
         _cache.resolve_task_dir(root, "OpenCabinet", split="pretrain", source="human")
 
-    assert "robocasa" not in sys.modules
-    assert "mujoco" not in sys.modules
+    # Verify in a fresh interpreter so earlier sim tests do not pollute sys.modules.
+    check = "import sys, delta0.training.cache; assert not ({'robocasa', 'mujoco', 'lerobot'} & set(sys.modules))"
+    subprocess.run([sys.executable, "-c", check], check=True)
 
 
 def _write_fake_task(

@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Status | Active. It changes with each feature commit. |
-| Last change | 2026-12-01, `phase1/data-and-eval` |
+| Last change | 2026-12-02, `phase1/data-and-eval` |
 | Language standard | ASD-STE100 (Simplified Technical English) |
 | Code | `delta0/` at the commit of this file |
 
@@ -82,7 +82,7 @@ Each term has only one definition in this document.
 | REQ-7 | The cache builder verifies `modality.json` and frame counts on every task and refuses partial or mismatched datasets. | `test_cache_rejects_modality_mismatch`, `test_cache_rejects_missing_frames` | Met |
 | REQ-8 | The cache builder runs without `lerobot`, `robocasa` or `mujoco` imports and writes no uncompressed `.u8` intermediate file. | `test_cache_build_streams_direct_to_jpeg`, `test_cache_resolves_standard_robocasa_tree_and_rejects_ambiguous` | Met |
 | REQ-9 | Paired-seed evaluation on `pretrain` and `target` produces order-independent layout resets and grep-friendly result lines. | `test_eval_runs_paired_seeds_and_reports_rates`, `test_reset_seed_is_order_independent` | Met |
-| REQ-10 | One downloaded LeRobot episode replays via its bundled `extras/` state to task success and matches frame 0 state and image orientation. | Planned: `test_live_demo_replay_matches_cached_episode` | Planned |
+| REQ-10 | One downloaded LeRobot episode replays via its bundled `extras/` state to task success and matches frame 0 state and image orientation. | `test_live_demo_replay_matches_cached_episode` | Met |
 
 ## 4. System overview
 
@@ -258,7 +258,7 @@ Entry point: `python -m delta0.training.cache` (parsed with `tyro`).
 **Rationale:**
 
 - Follows the JPEG memmap design from `lc_act/training/cache.py`. It keeps random-access DataLoader reads fast on Windows without H.264 seek stalls (D-3).
-- Direct MP4-to-JPEG conversion avoids the raw `.u8` intermediate file of `lc-act` (~50 GB for 1,800 episodes × 3 cameras × `256x256`). Total cache size stays around 4–6 GB (D-5).
+- Direct MP4-to-JPEG conversion avoids the raw `.u8` intermediate file of `lc-act` (~97 GB for 493,658 frames × 3 cameras × `256x256`). Total Option 1 cache size on disk is 30.6 GB across 2,311 episodes (D-5).
 - Pure filesystem resolution plus `pyarrow` and `av` keeps `delta0.training` completely independent of `lerobot`, `robocasa` and `mujoco` (D-3).
 
 **Limits:** Requires downloaded RoboCasa365 LeRobot folders on disk before build. A rebuild after new tasks join the set writes a new cache directory instead of an in-place edit.
@@ -432,7 +432,7 @@ These components are not in the code yet. Each section will get the full set of 
 
 **Problem:** One laptop GPU (8 GB VRAM, ~1.1–1.5 GB used by Windows desktop) and 16 GB RAM must host both training and closed-loop simulation. Isaac Lab / SO-101 Bench used +4.8 GiB VRAM and 14.1 GB private commit for the simulator alone, with `<2 GiB` VRAM free and 4.8 steps/s.
 
-**Fix:** Switch to MuJoCo + RoboCasa365 (+0.95 GiB VRAM, 1.7 GB RSS, 43 steps/s). Stream H.264 demos directly into a packed q95 JPEG memmap cache (~4–6 GB on disk, no 50 GB raw temp file).
+**Fix:** Switch to MuJoCo + RoboCasa365 (+0.95 GiB VRAM, 1.7 GB RSS, 43 steps/s). Stream H.264 demos directly into a packed q95 JPEG memmap cache (30.6 GB on disk, no 97 GB raw temp file).
 
 **Estimate:** During closed-loop eval, MuJoCo leaves >6 GiB VRAM free, which fits a ~300–500M bf16 VLM + action expert (~1.5–2.5 GiB).
 
@@ -460,7 +460,6 @@ These components are not in the code yet. Each section will get the full set of 
 |---|---|
 | Which small VLM backbone (SmolVLM2-256M/500M, Florence-2-base, or Qwen2.5-VL-3B quantized) fits best within 8 GB VRAM training? | Sets `delta0/models/vla.py` architecture, image preprocessing and batch size. |
 | Do RoboCasa365 `pretrain` human demos rely on `objs_objaverse` only, or also `objs_aigen` during `split="pretrain"` / `split="target"` eval? | Determines whether we must download `objs_aigen` (5.77 GB) alongside `objs_objaverse` (2.16 GB). |
-| Should `delta0/.venv` pin `mujoco==3.3.1` (and isolate `studio/` on `4.0.1`), or stay on `4.0.1` with a local patch in editable `robocasa`? | Sets the Phase 1 venv dependency pin and whether `robocasa` requires local patches for normal `pytest` runs. |
 | Should Phase 2 policies treat discrete action dimensions (`gripper_close`, `control_mode`) with binary heads or continuous regression? | Affects gripper and base-mode control accuracy on both LC-ACT and VLM policies, while `NormStats` stays fixed. |
 
 ## 8. Decision log
@@ -468,11 +467,12 @@ These components are not in the code yet. Each section will get the full set of 
 | Id | Decision | Reason | Rejected alternative | PR |
 |---|---|---|---|---|
 | D-1 | Use RoboCasa365 on MuJoCo as the benchmark instead of SO-101 Bench on Isaac Lab. | Smoke test on RTX 4060 8 GB / 16 GB RAM: SO-101 Bench took +4.8 GiB VRAM, 14.1 GB RAM commit and 4.8 steps/s (~8 h/val). RoboCasa365 took +0.95 GiB VRAM, 1.7 GB RSS and 43 steps/s. | Keep SO-101 Bench locally or rent cloud GPUs for every eval; rejected as too slow and costly for closed-loop iteration. | smoke test |
-| D-2 | Start with Option 1: 18 `atomic_seen` tasks on `pretrain` human (1,800 demos, ~2.5 GB), eval on `pretrain` vs `target`. Scale to Option 3 later. | Fits 8 GB VRAM and ~143 GB free disk. Measures a clean seen-vs-unseen kitchen and object gap across 18 skills. | 6-task subset (too narrow for VLM priors); full `target_atomic_seen` 9,000 demos upfront (~5x heavier before pipeline verification). | — |
-| D-3 | Use an LC-ACT-style JPEG memmap cache built directly from RoboCasa LeRobot Parquet + MP4 with `pyarrow` and `av`, with no `lerobot` package dependency. | Proven fast random-access I/O on Windows without H.264 seek stalls, and avoids `lerobot==0.3.3` dependency conflicts with modern VLM stacks. | `gouthamk16/plitzer` (text tokens only, no images or episode bounds); `LeRobotDataset` wrapper (old pins and slow Windows video decode); raw HDF5/Zarr store (too large on disk). | — |
-| D-4 | Put all state/action permutations and image flips in `delta0.shared.contract` and validate `modality.json` at cache time. | RoboCasa365 LeRobot action order differs from `robosuite` `env.step` order, and OpenGL renders upside-down. | Separate ad-hoc conversions in loader and eval; rejected due to high risk of silent train/eval mismatch. | — |
-| D-5 | Encode MP4 frames directly to q95 JPEG at native `256x256` with no raw `.u8` intermediate file. | Keeps cache at ~4-6 GB (avoids ~50 GB temp file) and preserves full dataset resolution for both LC-ACT and VLM backbones. | Two-pass `.u8` + `pack` as in LC-ACT (exceeds free disk on Option 3); 128 px resize (loses detail for VLM encoders). | — |
-| D-6 | Store both z-score (`mean`/`std`) and quantile (`q01`/`q99`) stats in `NormStats`. | Lets LC-ACT (z-score) and pi0.5-style flow matching (quantile) share one checkpoint schema. | Z-score only; would force a checkpoint schema break when the VLM policy lands. | — |
+| D-2 | Start with Option 1: 18 `atomic_seen` tasks on `pretrain` human (2,311 demos, 493,658 frames), eval on `pretrain` vs `target`. Scale to Option 3 later. | Fits 8 GB VRAM and ~143 GB free disk. Measures a clean seen-vs-unseen kitchen and object gap across 18 skills. | 6-task subset (too narrow for VLM priors); full `target_atomic_seen` 9,000 demos upfront (~5x heavier before pipeline verification). | `phase1` |
+| D-3 | Use an LC-ACT-style JPEG memmap cache built directly from RoboCasa LeRobot Parquet + MP4 with `pyarrow` and `av`, with no `lerobot` package dependency. | Proven fast random-access I/O on Windows without H.264 seek stalls, and avoids `lerobot==0.3.3` dependency conflicts with modern VLM stacks. | `gouthamk16/plitzer` (text tokens only, no images or episode bounds); `LeRobotDataset` wrapper (old pins and slow Windows video decode); raw HDF5/Zarr store (too large on disk). | `phase1` |
+| D-4 | Put all state/action permutations and image flips in `delta0.shared.contract` and validate `modality.json` at cache time. | RoboCasa365 LeRobot action order differs from `robosuite` `env.step` order, and OpenGL renders upside-down. | Separate ad-hoc conversions in loader and eval; rejected due to high risk of silent train/eval mismatch. | `phase1` |
+| D-5 | Encode MP4 frames directly to q95 JPEG at native `256x256` with Pillow in a bounded thread pool, with no raw `.u8` intermediate file. | Keeps Option 1 cache at 30.6 GB (avoids ~97 GB temp file) and avoids multi-process CUDA torch RAM stalls on 16 GB Windows. | Two-pass `.u8` + `pack` as in LC-ACT; 6-worker `spawn` pool with `torchvision.io.encode_jpeg` (stalled on 16 GB Windows). | `phase1` |
+| D-6 | Store both z-score (`mean`/`std`) and quantile (`q01`/`q99`) stats in `NormStats`. | Lets LC-ACT (z-score) and pi0.5-style flow matching (quantile) share one checkpoint schema. | Z-score only; would force a checkpoint schema break when the VLM policy lands. | `phase1` |
+| D-7 | Pin `mujoco==3.3.1` in `delta0/.venv` and keep `studio/` isolated on `mujoco==4.0.1`. | Exact RoboCasa365 physics parity and normal `pytest` with `assert` active. | Stay on `mujoco==4.0.1` in `delta0/.venv` with local patches in `robocasa`. | `phase1` |
 
 ## 9. Change log
 
@@ -485,6 +485,7 @@ These components are not in the code yet. Each section will get the full set of 
 | 2026-12-01 | `phase1` | Implement `delta0.training.cache` direct H.264-to-JPEG memmap cache builder. |
 | 2026-12-01 | `phase1` | Implement `delta0.training.data_loader` with per-task splits and episode bounds. |
 | 2026-12-01 | `phase1` | Implement `delta0.sim.env` wrapper and `delta0.sim.eval` paired-seed runner. |
+| 2026-12-02 | `phase1` | Acquire 18 `atomic_seen` tasks and `objs_objaverse`, build 30.6 GB cache (2,311 episodes, 493,658 frames), and pass all 25 unit and live sim tests. |
 
 ## 10. Maintenance
 
