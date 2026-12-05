@@ -16,7 +16,7 @@ The Windows smoke test passed comfortably on this 8 GB VRAM / 16 GB RAM laptop (
 - **Throughput:** `42.5–43.4` control steps/s (`2.1×` real time) at `256×256` (`36.7–41.2` steps/s at `512×512`).
 - **Visualization:** Live MuJoCo Studio Web server (`mujoco>=4.0.1`) streams kitchens without a desktop sim window. (Note: `robocasa` pins `mujoco==3.3.1` for official leaderboard parity.)
 
-### Why not SO-101 Bench (Isaac Lab)?
+### Why RoboCasa365 first, not SO-101 Bench (Isaac Lab)?
 
 The earlier Windows smoke test of [SO-101 Bench](https://arxiv.org/abs/2610.36420) (Isaac Sim 5.1.0 + Isaac Lab 2.3.2, 3 headless episodes with both 640×480 cameras against a zero-VRAM dummy policy) was a **no-go**:
 
@@ -41,3 +41,5 @@ Next (Phase 2):
 
 1. Build `delta0/models/lc_act.py`, `delta0/training/train.py`, `delta0/training/checkpoints.py`, and `delta0/sim/policy.py` for the from-scratch LC-ACT-style baseline on RoboCasa365.
 2. Establish paired-seed `pretrain` (seen) vs. `target` (unseen) closed-loop baseline scores before adding the small VLM + flow-matching action expert.
+
+After RoboCasa365, evaluate delta0 on SO-101 Bench (Isaac Lab) as a second benchmark, on a GPU with more VRAM than this laptop's 8 GB.
